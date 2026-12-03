@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>配电间六台设备 · 桑基布局对照</title>
+<style>
+  :root {
+    --ink: #1f2933;
+    --muted: #6b7280;
+    --line: #d9dee5;
+    --bg: #f4f6f8;
+    --c-furnace: #b45309;
+    --c-lamp: #d97706;
+    --c-gate: #0f766e;
+    --c-pool: #0284c7;
+    --c-pump: #7c3aed;
+    --c-well: #4338ca;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 32px 48px;
+    font: 14px/1.6 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  p.sub { color: var(--muted); margin: 0 0 20px; }
+  .flow {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin-bottom: 24px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+  .flow b { font-variant-numeric: tabular-nums; }
+  .panels { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .panel {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px 18px 14px;
+  }
+  svg { display: block; }
+  table { border-collapse: collapse; margin-top: 12px; font-size: 12.5px; }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 3px 8px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { background: #f0f3f6; font-weight: 600; }
+  .note { color: var(--muted); font-size: 12px; margin: 10px 0 0; max-width: 560px; }
+  .legend { display: flex; gap: 16px; margin: 6px 0 10px; font-size: 12.5px; color: var(--muted); }
+  .legend span::before {
+    content: "";
+    display: inline-block;
+    width: 22px; height: 0;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .legend .solid::before { border-top: 3px solid #374151; }
+  .legend .dashed::before { border-top: 3px dashed #dc2626; }
+  .node-label { font-size: 11px; fill: #fff; font-weight: 600; }
+  .coord-label { font-size: 9.5px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "d3-array": "../node_modules/d3-array/src/index.js",
+    "d3-shape": "../node_modules/d3-shape/src/index.js",
+    "d3-path": "../node_modules/d3-path/src/index.js"
+  }
+}
+</script>
+</head>
+<body>
+<h1>配电间六台设备 · 四种对齐的桑基布局对照</h1>
+<p class="sub">板子横 0–160、竖 0–90；柱宽 10；列距 50（(160−10)/3=50），四列左沿 0/50/100/150；每 1 份流量占 6 像素；柱间竖空 6。</p>
+
+<div class="flow">
+  <span>炉送灯 <b>8</b></span>
+  <span>灯送闸 <b>8</b></span>
+  <span>闸送池 <b>5</b>（闸收 8 送 5，少 <b>3</b>）</span>
+  <span>炉另送泵 <b>6</b></span>
+  <span>泵送井 <b>6</b></span>
+  <span>炉的流量 <b>14 = 8 + 6</b></span>
+</div>
+
+<div class="panels">
+  <section class="panel" id="panel-justify"></section>
+  <section class="panel" id="panel-right"></section>
+  <section class="panel" id="panel-overlay"></section>
+</div>
+
+<p class="note">
+  两端对齐时井的底边停在 <b>89.9919</b>，离 90 还差 0.0081（精确 0.0081087），这一格不贴死 90 就停；
+  靠右时井底贴死 90。靠右一版泵离开横 50、挪到横 100 与闸同列，井留在横 150。
+</p>
+
+<script type="module">
+  import {sankey, sankeyLeft, sankeyRight, sankeyCenter, sankeyJustify, sankeyLinkHorizontal} from "../src/index.js";
+
+  const NAMES = ["炉", "灯", "闸", "池", "泵", "井"];
+  const COLORS = {
+    "炉": "var(--c-furnace)", "灯": "var(--c-lamp)", "闸": "var(--c-gate)",
+    "池": "var(--c-pool)", "泵": "var(--c-pump)", "井": "var(--c-well)"
+  };
+  const LINKS = [
+    {source: "炉", target: "灯", value: 8},
+    {source: "灯", target: "闸", value: 8},
+    {source: "闸", target: "池", value: 5},
+    {source: "炉", target: "泵", value: 6},
+    {source: "泵", target: "井", value: 6}
+  ];
+
+  const r4 = x => Math.round(x * 1e4) / 1e4;
+
+  function layout(align) {
+    return sankey()
+        .nodeId(d => d.name)
+        .nodeAlign(align)
+        .nodeWidth(10)
+        .nodePadding(6)
+        .size([160, 90])({
+          nodes: NAMES.map(name => ({name})),
+          links: LINKS.map(d => ({...d}))
+        });
+  }
+
+  const SVG_W = 560, SVG_H = 320, SCALE = 3;
+  const pathGen = sankeyLinkHorizontal();
+
+  function drawGraph(svg, g, opts = {}) {
+    const ns = "http://www.w3.org/2000/svg";
+    const el = (tag, attrs) => {
+      const e = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+      return e;
+    };
+    const root = el("g", {transform: `translate(36,20) scale(${SCALE})`});
+    svg.appendChild(root);
+
+    // 90 刻度参考线
+    root.appendChild(el("line", {
+      x1: -8, y1: 90, x2: 168, y2: 90,
+      stroke: "#e5e7eb", "stroke-width": 0.5
+    }));
+    const y90 = el("text", {x: -10, y: 93, class: "coord-label", "text-anchor": "end"});
+    y90.textContent = "90";
+    root.appendChild(y90);
+
+    // 带子
+    for (const l of g.links) {
+      const p = el("path", {
+        d: pathGen(l),
+        fill: "none",
+        stroke: opts.linkStroke || "#374151",
+        "stroke-width": l.width,
+        opacity: opts.linkOpacity ?? 0.28,
+        "stroke-dasharray": opts.linkDash || "none"
+      });
+      root.appendChild(p);
+    }
+
+    // 柱子
+    for (const n of g.nodes) {
+      root.appendChild(el("rect", {
+        x: n.x0, y: n.y0,
+        width: n.x1 - n.x0, height: n.y1 - n.y0,
+        fill: opts.nodeFill || COLORS[n.name],
+        opacity: opts.nodeOpacity ?? 1,
+        stroke: opts.nodeStroke || "none",
+        "stroke-dasharray": opts.nodeDash || "none",
+        "stroke-width": opts.nodeStrokeWidth || 0.8
+      }));
+      const t = el("text", {
+        x: (n.x0 + n.x1) / 2,
+        y: (n.y0 + n.y1) / 2 + 3,
+        "text-anchor": "middle",
+        class: "node-label",
+        opacity: opts.labelOpacity ?? 1
+      });
+      t.textContent = n.name;
+      root.appendChild(t);
+    }
+    return root;
+  }
+
+  function makeSVG() {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("width", SVG_W);
+    svg.setAttribute("height", SVG_H);
+    svg.setAttribute("viewBox", `0 0 ${SVG_W} ${SVG_H}`);
+    return svg;
+  }
+
+  function coordTable(g) {
+    const rows = g.nodes.map(n => `
+      <tr><td>${n.name}</td>
+        <td>${r4(n.x0)}</td><td>${r4(n.x1)}</td>
+        <td>${r4(n.y0)}</td><td>${r4(n.y1)}</td>
+        <td>${r4(n.y1 - n.y0)}</td></tr>`).join("");
+    return `<table>
+      <thead><tr><th>设备</th><th>x0</th><th>x1</th><th>y0</th><th>y1</th><th>柱高</th></tr></thead>
+      <tbody>${rows}</tbody></table>`;
+  }
+
+  // ① 两端对齐（justify）收紧后的六台
+  {
+    const panel = document.getElementById("panel-justify");
+    panel.insertAdjacentHTML("afterbegin",
+        `<h2>① 两端对齐 · 收紧后（井在横 150，底停 89.9919）</h2>`);
+    const g = layout(sankeyJustify);
+    panel.appendChild(drawGraph(makeSVG(), g));
+    panel.insertAdjacentHTML("beforeend", coordTable(g));
+    panel.insertAdjacentHTML("beforeend",
+        `<p class="note">炉→灯带子 <code>M10,26.5667 C30,26.5667,30,24,50,24</code>（30 是 10 与 50 的中点）；
+         闸高 48，送池带子只占上段 30，下段空 18 = 少掉的 3 份 × 6。</p>`);
+  }
+
+  // ② 靠右（right）：泵挪到横 100
+  {
+    const panel = document.getElementById("panel-right");
+    panel.insertAdjacentHTML("afterbegin",
+        `<h2>② 靠右 · 泵离开横 50，挪到横 100 与闸同列</h2>`);
+    const g = layout(sankeyRight);
+    panel.appendChild(drawGraph(makeSVG(), g));
+    panel.insertAdjacentHTML("beforeend", coordTable(g));
+    panel.insertAdjacentHTML("beforeend",
+        `<p class="note">灯 0.5856–48.5856（高 48），池 0.0096–30.0096（高 30），
+         炉 3.6142–87.6142（高 84）；泵、井 54–90，井底贴死 90。</p>`);
+  }
+
+  // ③ 居中 / 靠左叠加在同一张图上对照
+  {
+    const panel = document.getElementById("panel-overlay");
+    panel.insertAdjacentHTML("afterbegin",
+        `<h2>③ 居中 与 靠左 叠在同一张图上对照</h2>
+         <div class="legend"><span class="solid">靠左（实心）</span><span class="dashed">居中（红虚线外框）</span></div>`);
+    const gLeft = layout(sankeyLeft);
+    const gCenter = layout(sankeyCenter);
+    const svg = makeSVG();
+    drawGraph(svg, gLeft, {linkOpacity: 0.25});
+    drawGraph(svg, gCenter, {
+      nodeFill: "none", nodeStroke: "#dc2626", nodeDash: "2,1.2",
+      nodeOpacity: 1, linkStroke: "#dc2626", linkDash: "3,2",
+      linkOpacity: 0.55, labelOpacity: 0
+    });
+    panel.appendChild(svg);
+    panel.insertAdjacentHTML("beforeend", coordTable(gLeft));
+    panel.insertAdjacentHTML("beforeend",
+        `<p class="note">两版六台坐标完全相同：泵在横 50、井在横 100（与闸同列），竖 54–90。
+         炉顶靠左 2.5714，比两端对齐的 2.5667 只高 0.0047，红虚线外框与实心柱几乎完全重合。</p>`);
+  }
+</script>
+</body>
+</html>
